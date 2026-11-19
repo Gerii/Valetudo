@@ -6,6 +6,7 @@ import {Grid2, Typography, ToggleButton, ToggleButtonGroup} from "@mui/material"
 import React from "react";
 import ControlsCard from "./ControlsCard";
 import {Extension} from "@mui/icons-material";
+import {BackendText} from "../i18n/BackendText"; // i18n fork
 
 const Attachments = (): React.ReactElement | null => {
     const {
@@ -38,7 +39,7 @@ const Attachments = (): React.ReactElement | null => {
                         {attachments.map(({ type, attached }) => {
                             return (
                                 <ToggleButton disabled selected={attached} key={type} value={type} fullWidth>
-                                    {type}
+                                    <BackendText text={type}/>{/* i18n fork */}
                                 </ToggleButton>
                             );
                         })}

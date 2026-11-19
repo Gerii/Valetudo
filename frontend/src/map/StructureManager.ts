@@ -16,6 +16,7 @@ import CarpetMapStructure from "./structures/map_structures/CarpetMapStructure";
 import ThresholdMapStructure from "./structures/map_structures/ThresholdMapStructure";
 import CurtainMapStructure from "./structures/map_structures/CurtainMapStructure";
 import RampMapStructure from "./structures/map_structures/RampMapStructure";
+import {translateObstacleLabel} from "../i18n/obstacleLabel"; // i18n fork
 
 const MAP_STRUCTURES = [
     ActiveZoneMapStructure,
@@ -93,7 +94,7 @@ class StructureManager {
                     mapStructures.push(new ObstacleMapStructure(
                         p0.x,
                         p0.y,
-                        e.metaData.label,
+                        translateObstacleLabel(e.metaData.label), // i18n fork
                         e.metaData.id
                     ));
                     break;

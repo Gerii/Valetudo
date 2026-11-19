@@ -1,3 +1,4 @@
+import {BackendText} from "../../i18n/BackendText"; // i18n fork
 import {
     Box,
     Button,
@@ -66,8 +67,8 @@ const NTPClientStatusComponent: React.FunctionComponent<{
             case "ValetudoNTPClientErrorState":
                 return (
                     <>
-                        <Typography variant="h5" color="red">Error: {status.state.type}</Typography>
-                        <Typography color="red">{status.state.message}</Typography>
+                        <Typography variant="h5" color="red">Error: <BackendText text={status.state.type}/></Typography>{/* i18n fork */}
+                        <Typography color="red"><BackendText text={status.state.message}/></Typography>
                     </>
                 );
             case "ValetudoNTPClientEnabledState":

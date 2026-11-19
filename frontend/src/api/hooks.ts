@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/explicit-module-boundary-types */
 import { useSnackbar } from "notistack";
 import React from "react";
+import {backendMessage} from "../i18n/BackendText"; // i18n fork
 import {
     QueryClient,
     useMutation,
@@ -292,7 +293,7 @@ const useOnCommandError = (capability: Capability | string): ((error: unknown) =
             errorMessage = error.response.data;
         }
 
-        enqueueSnackbar(`An error occurred while sending command to ${capability}:\n${errorMessage}`, {
+        enqueueSnackbar(backendMessage(`An error occurred while sending command to ${capability}:\n`, errorMessage), {
             preventDuplicate: true,
             key: capability,
             variant: "error",
@@ -303,8 +304,10 @@ const useOnCommandError = (capability: Capability | string): ((error: unknown) =
 const useOnSettingsChangeError = (setting: string): ((error: unknown) => void) => {
     const {enqueueSnackbar} = useSnackbar();
 
-    return React.useCallback((error: unknown) => {
-        enqueueSnackbar(`An error occurred while updating ${setting} settings: ${error}`, {
+    return React.useCallback((error: any) => {
+        // i18n fork: like useOnCommandError, prefer the backend's message so that it can be translated
+        const errorMessage = typeof error?.response?.data === "string" ? error.response.data : `${error}`;
+        enqueueSnackbar(backendMessage(`An error occurred while updating ${setting} settings: `, errorMessage), {
             preventDuplicate: true,
             key: setting,
             variant: "error",
