@@ -2,11 +2,11 @@ const basicAuth = require("express-basic-auth");
 const compression = require("compression");
 const dynamicMiddleware = require("express-dynamic-middleware");
 const express = require("express");
-const http = require("http");
 const path = require("path");
 const swaggerUi = require("swagger-ui-express");
 const swaggerValidation = require("openapi-validator-middleware");
 
+const forkHttps = require("../fork/https"); // fork: optional HTTPS
 const Logger = require("../Logger");
 
 const notFoundPages = require("./res/404");
@@ -103,7 +103,7 @@ class WebServer {
             }
         });
 
-        const server = http.createServer(this.app);
+        const server = forkHttps.createServer(this.app, this.webserverConfig, this.config.location); // fork: optional HTTPS
 
         this.loadApiSpec();
         this.validator = function superBasicValidationMiddleware(req, res, next) {

@@ -46,6 +46,8 @@ upstream release. Your main job here is usually to **update the fork to a new up
 | `package.json` (root) | `"build_de"` script | Re-add the line |
 | `package.json`, `package-lock.json` (root) | `"version": "<upstream version>-de"` | Take upstream's new version and append `-de` |
 | `backend/lib/updater/lib/update_provider/GithubValetudoUpdateProvider.js` | `RELEASES_URL` points to `Gerii/Valetudo` instead of `Hypfer/Valetudo`, so the built-in updater installs German releases of this fork | Keep the fork URL |
+| `backend/lib/webserver/WebServer.js` | `http.createServer(this.app)` replaced by `forkHttps.createServer(…)` (`backend/lib/fork/https.js`), `require("http")` replaced by the fork import | Re-apply the 2 lines. If upstream starts using `server` in other ways, extend the object returned by `createServer` |
+| `backend/lib/webserver/capabilityRouters/DuststreamingCapabilityRouter.js` | TLS-aware backpressure check for the camera stream (from Valetudo+) | Re-apply the `isTls` lines; drop them if upstream fixes streaming over TLS |
 
 Each changed line carries a `// i18n fork` comment where possible. If upstream adds a new place that shows
 backend-provided text (`.message`, `.description`, `.title` of an API object), wrap it the same way.
@@ -53,10 +55,58 @@ Obstacle names come from vendor lookup tables (`AI_CLASSIFIER_IDS`, `OBSTACLE_TY
 If upstream adds a table for a new vendor, add its name to `OBSTACLE_TABLES` in `i18n/scripts/lib.mjs`.
 Enum values that the UI shows raw are listed in `RAW_ENUMS` there; add an entry when you wrap a new one.
 
-New files that upstream never touches: `AGENTS.md`, `i18n/**`, `frontend/src/i18n/**`, `frontend/src/fork/**`.
+New files that upstream never touches: `AGENTS.md`, `i18n/**`, `frontend/src/i18n/**`, `frontend/src/fork/**`, `backend/lib/fork/**`, `backend/test/lib/fork/**`.
 
 The **nightly** update channel (`GithubValetudoNightlyUpdateProvider.js`) still points to Hypfer's nightly builds,
 because the fork has none. A robot switched to the nightly channel installs the English upstream nightly.
+
+## Optional HTTPS
+
+Off by default. Configured only in its own file `valetudo_https.json`, next to `valetudo_config.json`
+(on Dreame/Mova robots `/data/valetudo_https.json`). Valetudo only reads this file, at startup; nothing in the API or UI
+reads or writes it, so the TLS setup can only be changed over SSH, and a bad setting can't be made from the UI. No file means no HTTPS.
+
+```json
+{
+    "enabled": true,
+    "port": 443,
+    "certPath": "valetudo_https.crt",
+    "keyPath": "valetudo_https.key",
+    "minVersion": "TLSv1.3",
+    "ciphers": "TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256",
+    "groups": "X25519MLKEM768:X25519"
+}
+```
+
+- Only `enabled` is required. `port` defaults to 443, `certPath` / `keyPath` to the values above.
+  They are PEM files; relative paths are relative to the folder of `valetudo_https.json` (on Dreame: `/data/`).
+- Optional TLS settings (unset = Node.js/OpenSSL defaults): `minVersion` / `maxVersion` (`"TLSv1.2"`, `"TLSv1.3"`),
+  `ciphers` (OpenSSL cipher list; TLS 1.3 suites are the `TLS_*` names; a list without them keeps the default TLS 1.3 suites),
+  `groups` (key exchange groups in order of preference, passed to Node.js as `ecdhCurve`).
+- When enabled, the app is served on `port`; the HTTP port (`webserver.port` in the main config) only answers with a
+  temporary redirect (307, not cached by browsers) to HTTPS.
+- Any problem is logged and Valetudo serves plain HTTP as before: broken JSON, unknown keys, wrong types, `port` equal to the HTTP port,
+  an invalid TLS version, `minVersion` above `maxVersion`, unknown ciphers or groups, a missing or invalid certificate or key.
+  The main config is never touched, so mistakes in this file can't reset it.
+- Valid settings that the browser doesn't support (e.g. only `P-521`) lock the browser out; fix them over SSH.
+- The file, certificates and key are only read at startup: restart Valetudo after changing them.
+- `2026.12.0-de` had these settings in `webserver.https` of the main config. Upstream's config loader silently drops that key
+  (the schema has `additionalProperties: false` and Ajv runs with `removeAdditional`); the rest of the config is kept.
+  A robot that used HTTPS with `2026.12.0-de` needs a `valetudo_https.json` after the update.
+- A self-signed certificate works but causes a browser warning on every new device. Example:
+  ```sh
+  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-384 -nodes -days 3650 -subj "/CN=valetudo" \
+      -addext "subjectAltName=IP:<robot-ip>,DNS:<robot-hostname>" \
+      -keyout valetudo_https.key -out valetudo_https.crt
+  ```
+  Use P-256 or P-384 (or RSA); Chrome rejects P-521 certificates. Browsers don't support post-quantum certificates, but with the
+  OpenSSL 3.5 in the robot binary, Chrome negotiates the hybrid `X25519MLKEM768` key exchange by default.
+- Over HTTPS the page is a secure context, so the Bergamot downloads are also checked against the registry's SHA-256 hashes.
+- Not affected: MQTT, Home Assistant and the updater. Network advertisement (mDNS/SSDP) still announces the HTTP port, which redirects.
+- Tests: `backend/test/lib/fork/https_test.js`.
+
+Based on [Valetudo+](https://github.com/Algid/Valetudo-plus), with these differences: the settings are in a separate file instead of the
+config schema, the robot's file layout is unchanged (no move to `/data/valetudo/`), the redirect is temporary, and a broken setup falls back to HTTP.
 
 ## Updating to a new upstream release
 
@@ -110,12 +160,13 @@ Requires Node.js ≥ 20 (upstream builds with a current LTS) and `npm ci` once.
    ```
    A wrong placeholder in a frontend translation fails the build with an `i18n:` error that names the key.
    Then run the backend with the mock robot and click through the UI, as described in `i18n/README.md`.
-5. **Commit.** Keep the history at five commits on top of upstream, so the next rebase stays easy:
+5. **Commit.** Keep the history at six commits on top of upstream, so the next rebase stays easy:
    - `i18n: German translation infrastructure and dictionaries` (`AGENTS.md`, `README.md`, `i18n/`, `frontend/src/i18n/`)
    - `i18n: hooks in upstream files` (the frontend files and `package.json` in the table above)
    - `fork: install updates from the fork's GitHub releases` (`GithubValetudoUpdateProvider.js`)
    - `fork: hide camera and AI assistant from the menu` (`ValetudoAppBar.tsx`, `frontend/src/fork/`)
    - `fork: version suffix -de` (`version` in `package.json`, `package-lock.json`)
+   - `fork: optional HTTPS` (`backend/lib/fork/`, `backend/test/lib/fork/`, `WebServer.js` and `DuststreamingCapabilityRouter.js`)
 
    Squash later changes into the matching commit with `git commit --fixup=<commit>` + `git rebase -i --autosquash`.
    An agent can't run interactive rebases; use `GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash upstream/<tag>` instead.

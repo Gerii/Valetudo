@@ -8,6 +8,7 @@
 > The translation is kept as a small patch set and rebased onto every upstream release. Upstream sources stay English, and
 > `VALETUDO_LANG=de npm run build` produces the German build. Robot messages unknown at build time are translated offline in the
 > browser (Mozilla Bergamot). See [`AGENTS.md`](./AGENTS.md) and [`i18n/`](./i18n/) for how it works and how to update it.
+> The fork can also serve the UI over HTTPS (off by default), see [Optional HTTPS](./AGENTS.md#optional-https).
 > Everything below is the upstream README.
 
 Valetudo is a cloud replacement for vacuum robots enabling local-only operation. It is not a custom firmware.<br/>

@@ -212,7 +212,9 @@ function literalKey(node) {
  */
 export function scanBackend() {
     const results = new Map();
-    const files = walk(BACKEND_LIB, f => f.endsWith(".js"));
+    // backend/lib/fork/ is the fork's own code; its messages only go to the log, which the UI doesn't translate
+    const forkDir = path.join(BACKEND_LIB, "fork") + path.sep;
+    const files = walk(BACKEND_LIB, f => f.endsWith(".js") && !f.startsWith(forkDir));
 
     for (const file of files) {
         const code = fs.readFileSync(file, "utf-8");

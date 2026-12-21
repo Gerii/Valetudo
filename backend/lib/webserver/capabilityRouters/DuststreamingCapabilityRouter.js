@@ -1,5 +1,6 @@
 const CapabilityRouter = require("./CapabilityRouter");
 const Logger = require("../../Logger");
+const tls = require("tls"); // fork: optional HTTPS
 
 class DuststreamingCapabilityRouter extends CapabilityRouter {
     initRoutes() {
@@ -56,7 +57,9 @@ class DuststreamingCapabilityRouter extends CapabilityRouter {
                         This pushes the probability of a killed connection a lot higher, given that we roll more dice in the same time.
                         Hence, we need to counteract that by requiring more failed rolls before the connection gets killed.
                      */
-                    if (res.socket?.writableLength > 0) {
+                    // fork: optional HTTPS. A TLS socket reports pending bytes until the encrypted write completes on a later tick
+                    const isTls = res.socket instanceof tls.TLSSocket;
+                    if (res.socket?.writableLength > (isTls ? 64 * 1024 : 0)) {
                         failCount++;
 
                         // If this in the future doesn't give satisfactory results, it might make sense to tie the number to the bitrate
@@ -72,7 +75,7 @@ class DuststreamingCapabilityRouter extends CapabilityRouter {
                     }
 
                     failCount = 0;
-                    return res.write(buf);
+                    return res.write(buf) || isTls; // fork: over TLS, the limit above bounds the backlog instead of the 16 KiB highWaterMark
                 },
                 destroy: () => {
                     res.destroy();
